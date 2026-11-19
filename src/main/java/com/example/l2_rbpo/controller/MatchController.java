@@ -5,8 +5,11 @@ import com.example.l2_rbpo.dto.MatchPatchRequest;
 import com.example.l2_rbpo.dto.MatchResponse;
 import com.example.l2_rbpo.dto.MatchResultRequest;
 import com.example.l2_rbpo.service.MatchService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,6 +35,7 @@ public class MatchController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public MatchResponse create(
             @Valid @RequestBody MatchCreateRequest request
@@ -40,6 +44,7 @@ public class MatchController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public MatchResponse update(
             @PathVariable Long id,
             @Valid @RequestBody MatchPatchRequest request
@@ -48,12 +53,14 @@ public class MatchController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         matchService.delete(id);
     }
 
     @PostMapping("/schedule")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public MatchResponse schedule(
             @Valid @RequestBody MatchCreateRequest request
@@ -62,6 +69,7 @@ public class MatchController {
     }
 
     @PostMapping("/{id}/finish")
+    @PreAuthorize("hasRole('ADMIN')")
     public MatchResponse finish(
             @PathVariable Long id,
             @Valid @RequestBody MatchResultRequest request

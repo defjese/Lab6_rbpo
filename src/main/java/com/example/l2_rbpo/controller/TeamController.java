@@ -4,8 +4,11 @@ import com.example.l2_rbpo.dto.TeamCreateRequest;
 import com.example.l2_rbpo.dto.TeamPatchRequest;
 import com.example.l2_rbpo.dto.TeamResponse;
 import com.example.l2_rbpo.service.TeamService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -31,6 +34,7 @@ public class TeamController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public TeamResponse create(
             @Valid @RequestBody TeamCreateRequest request
@@ -39,6 +43,7 @@ public class TeamController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public TeamResponse update(
             @PathVariable Long id,
             @Valid @RequestBody TeamPatchRequest request
@@ -47,6 +52,7 @@ public class TeamController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         teamService.delete(id);

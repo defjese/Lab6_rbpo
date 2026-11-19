@@ -6,12 +6,13 @@ import com.example.l2_rbpo.dto.UserResponse;
 import com.example.l2_rbpo.entity.Team;
 import com.example.l2_rbpo.entity.User;
 import com.example.l2_rbpo.entity.UserRole;
+import com.example.l2_rbpo.entity.UserStatus;
 import com.example.l2_rbpo.repository.TeamRepository;
 import com.example.l2_rbpo.repository.UserRepository;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,15 +24,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final TeamRepository teamRepository;
-    private final PasswordEncoder passwordEncoder =
-            new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
-            TeamRepository teamRepository
+            TeamRepository teamRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.teamRepository = teamRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -48,6 +50,7 @@ public class UserService {
     }
 
     public UserResponse create(UserCreateRequest request) {
+
         if (userRepository.existsByUsername(request.username())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -56,23 +59,73 @@ public class UserService {
         }
 
         User user = new User();
+
         user.setUsername(request.username());
+
         user.setPasswordHash(
                 passwordEncoder.encode(request.password())
         );
+
         user.setDisplayName(request.displayName());
+
         user.setRole(UserRole.USER);
+        user.setStatus(UserStatus.ACTIVE);
 
         return toResponse(userRepository.save(user));
     }
 
+    public User register(UserCreateRequest request) {
+
+        if (userRepository.existsByUsername(request.username())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already taken"
+            );
+        }
+
+        String password = request.password();
+
+        boolean strongPassword =
+                password.length() >= 12
+                        && password.matches(".*[A-Z].*")
+                        && password.matches(".*[a-z].*")
+                        && password.matches(".*\\d.*");
+
+        if (!strongPassword) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password must contain at least 12 characters, "
+                            + "uppercase, lowercase letters and a digit"
+            );
+        }
+
+        User user = new User();
+
+        user.setUsername(request.username());
+
+        user.setPasswordHash(
+                passwordEncoder.encode(password)
+        );
+
+        user.setDisplayName(request.displayName());
+
+        user.setRole(UserRole.USER);
+
+        user.setStatus(UserStatus.ACTIVE);
+
+        return userRepository.save(user);
+    }
+
     public UserResponse update(Long id, UserPatchRequest request) {
+
         User user = getUser(id);
 
         if (request.username() != null) {
+
             if (!user.getUsername().equals(request.username())
                     && userRepository.existsByUsername(
                     request.username())) {
+
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
                         "Username is already taken"
@@ -96,6 +149,7 @@ public class UserService {
     }
 
     public void delete(Long id) {
+
         User user = getUser(id);
 
         boolean isCaptain = !teamRepository
@@ -120,6 +174,7 @@ public class UserService {
     }
 
     private User getUser(Long id) {
+
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -128,6 +183,7 @@ public class UserService {
     }
 
     private UserResponse toResponse(User user) {
+
         return new UserResponse(
                 user.getId(),
                 user.getUsername(),

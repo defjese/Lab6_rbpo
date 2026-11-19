@@ -1,7 +1,6 @@
 package com.example.l2_rbpo.entity;
 
 import jakarta.persistence.*;
-
 import java.time.Instant;
 
 @Entity
@@ -33,6 +32,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserRole role = UserRole.USER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UserStatus status = UserStatus.ACTIVE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -44,8 +47,13 @@ public class User {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
+
         if (role == null) {
             role = UserRole.USER;
+        }
+
+        if (status == null) {
+            status = UserStatus.ACTIVE;
         }
     }
 
@@ -83,6 +91,14 @@ public class User {
 
     public void setRole(UserRole role) {
         this.role = role;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(UserStatus status) {
+        this.status = status;
     }
 
     public Instant getCreatedAt() {

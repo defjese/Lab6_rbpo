@@ -1,16 +1,266 @@
 {
   "info": {
-    "name": "Спортивный турнир (Задание 3)",
-    "description": "Запускать папки сверху вниз (Run collection). Данные создаются в первых папках и удаляются в последней.",
+    "name": "Спортивный турнир - ЛР4 (Spring Security + CSRF)",
+    "description": "Коллекция для лабораторной работы №4.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "0. Авторизация и CSRF (запускать первой)",
+      "description": "Проверки 401/403, получение CSRF-токена и регистрация.",
+      "item": [
+        {
+          "name": "1. Получить CSRF-токен",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "csrf"
+              ]
+            },
+            "description": "Запусти этот запрос первым. Postman сохранит cookie XSRF-TOKEN из ответа и значение token в переменную коллекции csrfToken."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CSRF endpoint возвращает 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"В ответе есть token\", () => pm.expect(data.token).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Имя заголовка — X-XSRF-TOKEN\", () => pm.expect(data.headerName).to.eql(\"X-XSRF-TOKEN\"));",
+                  "pm.collectionVariables.set(\"csrfToken\", data.token);",
+                  "console.log(\"CSRF-токен сохранён в переменную csrfToken\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Проверка: без авторизации ожидаем 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Запрос намеренно отправляется без Basic Auth."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Без авторизации сервер возвращает 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Проверка: USER не может смотреть пользователей (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "ivan",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "password123",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Использует тестовую учётную запись ivan/password123. Она должна существовать и иметь роль USER."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Пользователь USER получает 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Проверка: ADMIN может смотреть пользователей (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Использует Basic Auth коллекции: admin/password123."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Администратор получает 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Проверка CSRF: POST без токена ожидает 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "",
+                "type": "text",
+                "description": "Пустое значение намеренно: тестируем отказ без CSRF-токена."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"csrf_missing_{{$timestamp}}\",\n  \"password\": \"StrongPass12345\",\n  \"displayName\": \"Проверка CSRF без токена\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "На этом запросе заголовок X-XSRF-TOKEN специально пустой. Это отрицательный тест."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST без CSRF-токена получает 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Регистрация нового пользователя (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"registered_{{$timestamp}}\",\n  \"password\": \"StrongPass12345\",\n  \"displayName\": \"Новый пользователь\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Для успешной регистрации нужен токен из запроса №1. Пароль соответствует требованиям сложности."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Регистрация успешна: 201 Created\", () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Ответ содержит имя пользователя\", () => pm.expect(data.username).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "1. Пользователи (CRUD)",
       "item": [
@@ -34,6 +284,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -77,6 +333,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -120,6 +382,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -220,6 +488,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -269,6 +543,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -312,6 +592,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -355,6 +641,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -454,6 +746,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -503,6 +801,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -602,6 +906,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -645,6 +955,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -694,6 +1010,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -737,6 +1059,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -780,6 +1108,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -822,6 +1156,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -923,7 +1263,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appA}}/approve",
               "host": [
@@ -954,7 +1301,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appB}}/approve",
               "host": [
@@ -984,7 +1338,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appC}}/approve",
               "host": [
@@ -1014,7 +1375,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appA}}/approve",
               "host": [
@@ -1048,6 +1416,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1088,7 +1462,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/start",
               "host": [
@@ -1148,7 +1529,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/start",
               "host": [
@@ -1182,6 +1570,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1225,6 +1619,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1270,6 +1670,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1313,6 +1719,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1352,7 +1764,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/finish",
               "host": [
@@ -1386,6 +1805,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1431,6 +1856,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1475,6 +1906,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1516,7 +1953,14 @@
           ],
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}/finish",
               "host": [
@@ -1550,6 +1994,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1599,6 +2049,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1698,6 +2154,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1741,6 +2203,12 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
               }
             ],
             "url": {
@@ -1780,7 +2248,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/matches/{{crudMatchId}}",
               "host": [
@@ -1814,7 +2289,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/matches/{{matchId}}",
               "host": [
@@ -1843,7 +2325,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appA}}",
               "host": [
@@ -1872,7 +2361,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appB}}",
               "host": [
@@ -1901,7 +2397,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/team-applications/{{appC}}",
               "host": [
@@ -1930,7 +2433,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/tournaments/{{tournamentId}}",
               "host": [
@@ -1959,7 +2469,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/teams/{{teamA}}",
               "host": [
@@ -1988,7 +2505,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/teams/{{teamB}}",
               "host": [
@@ -2017,7 +2541,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/teams/{{teamC}}",
               "host": [
@@ -2046,7 +2577,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/users/{{userA}}",
               "host": [
@@ -2075,7 +2613,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/users/{{userB}}",
               "host": [
@@ -2104,7 +2649,14 @@
           ],
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text",
+                "description": "CSRF-токен из запроса «Получить CSRF-токен»."
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/users/{{userC}}",
               "host": [
@@ -2149,5 +2701,21 @@
         }
       ]
     }
-  ]
+  ],
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "admin",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "password123",
+        "type": "string"
+      }
+    ]
+  },
+  "event": []
 }

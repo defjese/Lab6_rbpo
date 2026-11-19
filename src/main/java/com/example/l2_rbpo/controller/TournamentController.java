@@ -5,8 +5,11 @@ import com.example.l2_rbpo.dto.TournamentPatchRequest;
 import com.example.l2_rbpo.dto.TournamentResponse;
 import com.example.l2_rbpo.dto.StandingResponse;
 import com.example.l2_rbpo.service.TournamentService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,6 +35,7 @@ public class TournamentController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public TournamentResponse create(
             @Valid @RequestBody TournamentCreateRequest request
@@ -40,6 +44,7 @@ public class TournamentController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public TournamentResponse update(
             @PathVariable Long id,
             @Valid @RequestBody TournamentPatchRequest request
@@ -48,17 +53,20 @@ public class TournamentController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         tournamentService.delete(id);
     }
 
     @PostMapping("/{id}/start")
+    @PreAuthorize("hasRole('ADMIN')")
     public TournamentResponse start(@PathVariable Long id) {
         return tournamentService.start(id);
     }
 
     @PostMapping("/{id}/finish")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<StandingResponse> finish(@PathVariable Long id) {
         return tournamentService.finish(id);
     }

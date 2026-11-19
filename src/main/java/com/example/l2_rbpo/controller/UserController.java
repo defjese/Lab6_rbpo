@@ -4,8 +4,11 @@ import com.example.l2_rbpo.dto.UserCreateRequest;
 import com.example.l2_rbpo.dto.UserPatchRequest;
 import com.example.l2_rbpo.dto.UserResponse;
 import com.example.l2_rbpo.service.UserService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,16 +24,19 @@ public class UserController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<UserResponse> findAll() {
         return userService.findAll();
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public UserResponse findById(@PathVariable Long id) {
         return userService.findById(id);
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse create(
             @Valid @RequestBody UserCreateRequest request
@@ -39,6 +45,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public UserResponse update(
             @PathVariable Long id,
             @Valid @RequestBody UserPatchRequest request
@@ -47,6 +54,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         userService.delete(id);
